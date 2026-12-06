@@ -57,3 +57,9 @@
 @media(max-width:1000px){.contact-layout{gap:30px}.contact-form-panel{padding:26px}.contact-field-row{grid-template-columns:1fr;gap:0}}
 @media(max-width:700px){.contact-main{padding-top:20px;padding-bottom:55px}.contact-intro{margin-bottom:35px}.contact-intro>p:not(.eyebrow){font-size:16px}.contact-layout{grid-template-columns:1fr;gap:35px}.contact-field-row{grid-template-columns:1fr 1fr;gap:15px}.contact-photo img{height:250px}}
 @media(max-width:440px){.contact-form-panel{padding:24px 20px}.contact-field-row{grid-template-columns:1fr;gap:0}.contact-method strong{font-size:21px}.contact-intro h1{font-size:42px}.contact-form-panel h2,.contact-information h2{font-size:27px}.contact-form-panel .button{width:100%}}
+
+/* Preserve the original brand tagline alongside the new logo artwork. */
+.brand{container-type:inline-size}
+.brand-tagline{display:block;text-align:center;text-transform:uppercase;white-space:nowrap;font-family:Manrope,Arial,sans-serif;font-size:clamp(6px,5cqw,10px);font-weight:700;letter-spacing:.15em;line-height:1.7;margin-top:5px;color:#fff}
+.brand-tagline>span{color:var(--cyan)}
+.brand-art .brand-tagline{position:relative;font-size:clamp(11px,1.4vw,19px);letter-spacing:.2em;margin-top:16px}
