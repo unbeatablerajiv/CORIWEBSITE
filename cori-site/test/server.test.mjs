@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCoriServer, createCoriHandler } from '../server.mjs';
 import { coriAnswers, coriReply } from '../dist/cori-knowledge.js';
+import { createNetlifyHandler } from '../netlify-adapter.mjs';
 
 async function withServer(options, run) {
   const server = createCoriServer(options);
@@ -95,4 +96,27 @@ test('both Vercel project roots expose working API entry points', async () => {
     assert.equal(status, 200);
     assert.equal(typeof payload.aiEnabled, 'boolean');
   }
+});
+
+test('Netlify status endpoint works without AI configuration', async () => {
+  const handler = createNetlifyHandler('/api/assistant-status', { apiKey: '', model: '' });
+  const response = await handler(new Request('https://corisite.netlify.app/.netlify/functions/assistant-status'));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { aiEnabled: false });
+});
+
+test('Netlify chat adapts web requests and keeps CORI-only responses', async () => {
+  const handler = createNetlifyHandler('/api/chat', { apiKey: 'test-only', model: 'configured-model', fetchImpl: async () => new Response(JSON.stringify({ output: [{ content: [{ type: 'output_text', text: '{"topic":"overview"}' }] }] })) });
+  const response = await handler(new Request('https://corisite.netlify.app/.netlify/functions/chat', { ...request(question), headers: { 'Content-Type': 'application/json', Origin: 'https://corisite.netlify.app' } }), { ip: '127.0.0.1' });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { answer: coriAnswers.overview });
+  const rejected = await handler(new Request('https://corisite.netlify.app/api/chat', { ...request(question), headers: { 'Content-Type': 'application/json', Origin: 'https://unrelated.example' } }));
+  assert.equal(rejected.status, 403);
+});
+
+test('Netlify functions reject oversized bodies and expose correct entry points', async () => {
+  const handler = createNetlifyHandler('/api/chat', { apiKey: '', model: '' });
+  const response = await handler(new Request('https://corisite.netlify.app/api/chat', { method: 'POST', body: 'x'.repeat(17000) }));
+  assert.equal(response.status, 413);
+  for (const path of ['../netlify/functions/chat.mjs', '../netlify/functions/assistant-status.mjs']) assert.equal(typeof (await import(path)).default, 'function');
 });
