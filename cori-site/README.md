@@ -8,7 +8,7 @@ From this directory run `python3 -m http.server 8080 --directory dist`, then ope
 
 ## Branding and content
 
-The logo is the existing `CoriLogo2026` Salesforce static resource from the connected `CORI DEV` sandbox. Colors match the existing employee portal: `#020C20`, `#071A33`, `#1677FF`, `#00C2FF`, `#16C79A`, and white. Platform sections are based on existing custom Lightning component metadata. No business records or credentials are included.
+The current logo uses the user-supplied `CORI LOGO FD LIGHT.png`, trimmed to its visible artwork with transparency preserved. Favicons use the blue circular mark from that same artwork, with SVG, 32px PNG and Apple touch icon variants. Colors match the existing employee portal: `#020C20`, `#071A33`, `#1677FF`, `#00C2FF`, `#16C79A`, and white. Platform sections are based on existing custom Lightning component metadata. No business records or credentials are included.
 
 The dashboard is an explicitly labelled illustration using sample data. The interactive tour explains workflows; it is not connected to Salesforce. Fonts use Google Fonts with system fallbacks.
 
