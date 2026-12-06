@@ -9,9 +9,9 @@ const instructions = `Classify the user's latest question about CORI, a SaaS pla
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const json = (res, code, data) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); };
 
-export function createCoriServer({ apiKey = process.env.OPENAI_API_KEY, model = process.env.OPENAI_MODEL, fetchImpl = fetch } = {}) {
+export function createCoriHandler({ apiKey = process.env.OPENAI_API_KEY, model = process.env.OPENAI_MODEL, fetchImpl = fetch } = {}) {
   const limits = new Map();
-  return createServer(async (req, res) => {
+  return async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     let url;
@@ -26,15 +26,26 @@ export function createCoriServer({ apiKey = process.env.OPENAI_API_KEY, model = 
       if (!String(req.headers['content-type']).startsWith('application/json')) return json(res, 415, { error: 'JSON required.' });
       const now = Date.now();
       for (const [key, value] of limits) if (value.reset <= now) limits.delete(key);
-      const ip = req.socket.remoteAddress;
+      const ip = req.socket?.remoteAddress || 'unknown';
       const rate = limits.get(ip) || { count: 0, reset: now + 60000 };
       rate.count++; limits.set(ip, rate);
       if (rate.count > 12) { res.setHeader('Retry-After', '60'); return json(res, 429, { error: 'Please wait a minute before asking again.' }); }
       try {
-        let body = ''; let size = 0;
-        for await (const chunk of req) { size += chunk.length; if (size > 16000) { json(res, 413, { error: 'Request too large.' }); return; } body += chunk; }
         let data;
-        try { data = JSON.parse(body); } catch { return json(res, 400, { error: 'Invalid JSON.' }); }
+        try {
+          // Vercel may have already parsed the body; the local server exposes a stream.
+          if (req.body !== undefined) {
+            const body = req.body;
+            const encoded = typeof body === 'string' ? body : JSON.stringify(body);
+            if (Buffer.byteLength(encoded) > 16000) return json(res, 413, { error: 'Request too large.' });
+            data = typeof body === 'string' ? JSON.parse(body) : body;
+          } else {
+            const chunks = []; let size = 0;
+            for await (const chunk of req) { size += chunk.length; if (size > 16000) return json(res, 413, { error: 'Request too large.' }); chunks.push(chunk); }
+            data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          }
+        } catch { return json(res, 400, { error: 'Invalid JSON.' }); }
+        if (!data || typeof data !== 'object') return json(res, 400, { error: 'Invalid conversation.' });
         if (!Array.isArray(data.messages) || !data.messages.length || data.messages.length > 10 || data.messages.some(m => !m || !['user', 'assistant'].includes(m.role) || typeof m.content !== 'string' || !m.content.trim() || m.content.length > 4000) || data.messages.at(-1).role !== 'user' || data.messages.at(-1).content.length > 700) return json(res, 400, { error: 'Invalid conversation.' });
         const upstream = await fetchImpl('https://api.openai.com/v1/responses', {
           method: 'POST',
@@ -57,7 +68,11 @@ export function createCoriServer({ apiKey = process.env.OPENAI_API_KEY, model = 
     if (!path.startsWith(root.endsWith(sep) ? root : root + sep)) return json(res, 403, { error: 'Forbidden.' });
     try { const body = await readFile(path); res.writeHead(200, { 'Content-Type': mime[extname(path)] || 'application/octet-stream' }); res.end(req.method === 'HEAD' ? undefined : body); }
     catch { json(res, 404, { error: 'Not found.' }); }
-  });
+  };
+}
+
+export function createCoriServer(options) {
+  return createServer(createCoriHandler(options));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const port = Number(process.env.PORT || 8081);

@@ -18,3 +18,9 @@ The built-in assistant answers CORI questions without an API key. Optional AI co
 ## Static hosting
 
 Upload the contents of `cori-site/dist/` to any standard web host. The built-in guide works on static hosting; the optional AI integration requires the Node server.
+
+## Vercel
+
+Vercel configuration is included for either repository root (`.`) or `cori-site` as the project's Root Directory. Both configurations select **Other** as the framework, skip installation/build commands, serve the appropriate `dist/` directory as static files and expose the assistant API as functions under `/api/`. The local `npm start` server is not a Vercel entry point.
+
+After pushing, redeploy the latest commit. Optional AI credentials (`OPENAI_API_KEY`, `OPENAI_MODEL`) belong in Vercel environment variables. The site and built-in CORI guide work without them.

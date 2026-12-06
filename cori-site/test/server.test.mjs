@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCoriServer } from '../server.mjs';
+import { createCoriServer, createCoriHandler } from '../server.mjs';
 import { coriAnswers, coriReply } from '../dist/cori-knowledge.js';
 
 async function withServer(options, run) {
@@ -75,4 +75,24 @@ test('AI output cannot inject arbitrary answers beyond approved CORI content', a
     const response = await fetch(base + '/api/chat', request([{ role: 'user', content: 'How do I wash a car?' }]));
     assert.deepEqual(await response.json(), { answer: coriAnswers.unknown });
   });
+});
+
+test('Vercel handler accepts a pre-parsed request body without opening a listener', async () => {
+  const handler = createCoriHandler({ apiKey: 'test-only', model: 'configured-model', fetchImpl: async () => new Response(JSON.stringify({ output: [{ content: [{ type: 'output_text', text: '{"topic":"overview"}' }] }] })) });
+  let status; let payload;
+  const response = { setHeader() {}, writeHead(code) { status = code; }, end(body) { payload = JSON.parse(body); } };
+  await handler({ method: 'POST', url: '/api/chat', headers: { 'content-type': 'application/json', host: 'cori.co.in', origin: 'https://cori.co.in' }, body: { messages: question } }, response);
+  assert.equal(status, 200);
+  assert.deepEqual(payload, { answer: coriAnswers.overview });
+});
+
+test('both Vercel project roots expose working API entry points', async () => {
+  for (const path of ['../api/assistant-status.mjs', '../../api/assistant-status.mjs']) {
+    const { default: handler } = await import(path);
+    assert.equal(typeof handler, 'function');
+    let status; let payload;
+    await handler({ method: 'GET', url: '/api/assistant-status', headers: {} }, { setHeader() {}, writeHead(code) { status = code; }, end(body) { payload = JSON.parse(body); } });
+    assert.equal(status, 200);
+    assert.equal(typeof payload.aiEnabled, 'boolean');
+  }
 });
